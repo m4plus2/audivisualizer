@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audivisualizer</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #0b0c10; color: #c5c6c7; text-align: center; }
+        .card { background: #1f2833; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        input[type="file"] { margin: 15px 0; color: #c5c6c7; }
+        audio { width: 100%; margin-top: 10px; }
+        canvas { display: block; margin: 20px auto; background: #000; border-radius: 8px; max-width: 100%; }
+        .warning { color: #ff4a4a; font-size: 0.85rem; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>An Audio Visualizer</h1>
+
+    <div class="card">
+        <p>Select an audio file from your device:</p>
+        <input type="file" id="audioFile" accept="audio/*" />
+        <audio id="audioPlayer" controls></audio>
+        <div id="clickWarning" class="warning">Press 'Play' to start the visualizer.</div>
+    </div>
+
+    <canvas id="visualizerCanvas" width="500" height="250"></canvas>
+
+    <script>
+        const audioFile = document.getElementById('audioFile');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let audioContext;
+        let analyser;
+        let source;
+        let isInitialized = false;
+
+        audioFile.addEventListener('change', function() {
+            const files = this.files;
+            if (files.length === 0) return;
+            
+            const fileURL = URL.createObjectURL(files[0]);
+            audioPlayer.src = fileURL;
+            document.getElementById('clickWarning').style.display = "block";
+        });
+
+        audioPlayer.addEventListener('play', function() {
+            if (!isInitialized) {
+                initializeAudioEngine();
+            }
+        });
+
+        function initializeAudioEngine() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioContext = new AudioContext();
+            
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 64; 
+
+            source = audioContext.createMediaElementSource(audioPlayer);
+            source.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            isInitialized = true;
+            document.getElementById('clickWarning').style.display = "none";
+            
+            drawVisualizer();
+        }
+
+        function drawVisualizer() {
+            requestAnimationFrame(drawVisualizer);
+
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            analyser.getByteFrequencyData(dataArray);
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const barWidth = (canvas.width / bufferLength) * 1.4;
+            let barHeight;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                barHeight = dataArray[i];
+
+                const red = (barHeight + 60) * (i / bufferLength);
+                const green = 243 * (i / bufferLength);
+                const blue = 255;
+
+                ctx.fillStyle = `rgb(${red},${green},${blue})`;
+                ctx.fillRect(x, canvas.height - barHeight / 1.1, barWidth - 4, barHeight);
+
+                x += barWidth;
+            }
+        }
+    </script>
+</body>
+</html>
